@@ -1,0 +1,6 @@
+@SlaIncidentManager.Api_HostAddress = http://localhost:5144
+
+GET {{SlaIncidentManager.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
