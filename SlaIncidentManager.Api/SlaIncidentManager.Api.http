@@ -1,6 +1,206 @@
-@SlaIncidentManager.Api_HostAddress = http://localhost:5144
+@baseUrl = http://localhost:5144
+@incidentId = 1
+@openIncidentId = 5
+@closedIncidentId = 1
 
-GET {{SlaIncidentManager.Api_HostAddress}}/weatherforecast/
+# =====================================================================
+# BLOCO A — CATÁLOGO / CONSULTA
+# =====================================================================
+
+### A1. Listar regras de SLA
+GET {{baseUrl}}/api/slarules
 Accept: application/json
 
-###
+### A2. Listar todos os incidentes
+GET {{baseUrl}}/api/incidents
+Accept: application/json
+
+### A3. Buscar incidente por Id com histórico
+GET {{baseUrl}}/api/incidents/{{incidentId}}
+Accept: application/json
+
+
+# =====================================================================
+# BLOCO B — FLUXO ESPERADO (Severity: 1=Low, 2=Medium, 3=High, 4=Critical)
+# =====================================================================
+
+### B1. Criar incidente (copie o "id" retornado para @incidentId se necessário)
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{
+  "title": "Falha no processamento de lote",
+  "description": "Job noturno interrompido por timeout na API externa.",
+  "systemName": "BillingService",
+  "severity": 4
+}
+
+### B2. Iniciar atendimento
+POST {{baseUrl}}/api/incidents/{{incidentId}}/start
+Content-Type: application/json
+
+{
+  "note": "Análise iniciada nos logs.",
+  "changedBy": "Matheus"
+}
+
+### B3. Pausar SLA
+POST {{baseUrl}}/api/incidents/{{incidentId}}/pause
+Content-Type: application/json
+
+{
+  "note": "Aguardando retorno de outro time.",
+  "changedBy": "Matheus"
+}
+
+### B4. Retomar SLA
+POST {{baseUrl}}/api/incidents/{{incidentId}}/resume
+Content-Type: application/json
+
+{
+  "note": "Retomando atendimento.",
+  "changedBy": "Matheus"
+}
+
+### B5. Resolver incidente
+POST {{baseUrl}}/api/incidents/{{incidentId}}/resolve
+Content-Type: application/json
+
+{
+  "note": "Correção aplicada e validada.",
+  "changedBy": "Matheus"
+}
+
+### B6. Encerrar incidente
+POST {{baseUrl}}/api/incidents/{{incidentId}}/close
+Content-Type: application/json
+
+{
+  "note": "Incidente encerrado.",
+  "changedBy": "Matheus"
+}
+
+
+# =====================================================================
+# BLOCO C — REGRAS DE ESTADO (409 CONFLICT)
+# =====================================================================
+
+### C1. Inválido: pausar incidente ainda Open
+POST {{baseUrl}}/api/incidents/{{openIncidentId}}/pause
+Content-Type: application/json
+
+{
+  "note": "Tentando pausar antes de iniciar.",
+  "changedBy": "Matheus"
+}
+
+### C2. Inválido: retomar incidente que não está Paused
+POST {{baseUrl}}/api/incidents/{{openIncidentId}}/resume
+Content-Type: application/json
+
+{
+  "note": "Tentando retomar sem estar pausado.",
+  "changedBy": "Matheus"
+}
+
+### C3. Inválido: fechar incidente ainda Open
+POST {{baseUrl}}/api/incidents/{{openIncidentId}}/close
+Content-Type: application/json
+
+{
+  "note": "Tentando fechar direto do Open.",
+  "changedBy": "Matheus"
+}
+
+### C4. Inválido: iniciar incidente já Closed
+POST {{baseUrl}}/api/incidents/{{closedIncidentId}}/start
+Content-Type: application/json
+
+{
+  "note": "Tentando reabrir incidente encerrado.",
+  "changedBy": "Matheus"
+}
+
+### C5. Inválido: pausar incidente já Closed
+POST {{baseUrl}}/api/incidents/{{closedIncidentId}}/pause
+Content-Type: application/json
+
+{
+  "note": "Tentando pausar incidente encerrado.",
+  "changedBy": "Matheus"
+}
+
+### C6. Inválido: resolver incidente já Closed
+POST {{baseUrl}}/api/incidents/{{closedIncidentId}}/resolve
+Content-Type: application/json
+
+{
+  "note": "Tentando resolver incidente encerrado.",
+  "changedBy": "Matheus"
+}
+
+### C7. Inválido: encerrar novamente incidente já Closed
+POST {{baseUrl}}/api/incidents/{{closedIncidentId}}/close
+Content-Type: application/json
+
+{
+  "note": "Tentando encerrar novamente.",
+  "changedBy": "Matheus"
+}
+
+
+# =====================================================================
+# BLOCO D — ERROS DE ENTRADA E ID INEXISTENTE (400 E 404)
+# =====================================================================
+
+### D1. Buscar incidente inexistente (esperado 404 Not Found)
+GET {{baseUrl}}/api/incidents/999
+Accept: application/json
+
+### D2. Iniciar incidente inexistente (esperado 404 Not Found)
+POST {{baseUrl}}/api/incidents/999/start
+Content-Type: application/json
+
+{
+  "note": "Tentativa em ID inexistente.",
+  "changedBy": "Matheus"
+}
+
+### D3. Payload vazio (esperado 400 Bad Request)
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{}
+
+### D4. Campos curtos ou vazios (esperado 400 Bad Request)
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{
+  "title": "OK",
+  "description": "",
+  "systemName": "",
+  "severity": 2
+}
+
+### D5. Campos apenas com espaços em branco (esperado 400 Bad Request)
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{
+  "title": "   ",
+  "description": "     ",
+  "systemName": "  ",
+  "severity": 1
+}
+
+### D6. Severidade fora do domínio (esperado 400 Bad Request)
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{
+  "title": "Incidente com severidade inválida",
+  "description": "Validando rejeição de severidade fora do enum.",
+  "systemName": "BillingService",
+  "severity": 99
+}
